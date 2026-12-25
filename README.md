@@ -1,6 +1,6 @@
 # Filtering as Measurement: Exact Frequency Recovery in Stream Sketches
 
-[View supplement](./Supplement.pdf) · [Download PDF](https://raw.githubusercontent.com/modadundun/filtering-as-measurement/main/Supplement.pdf) · [Browse source](./src) · [Experiment runner](./reproduce.py)
+[Download supplement (PDF, 14 pages)](https://raw.githubusercontent.com/modadundun/filtering-as-measurement/main/Supplement.pdf) · [Browse source](./src) · [Experiment runner](./reproduce.py)
 
 A stream sketch can identify the largest flows and still miscount individual keys. Filtering as Measurement uses the filter in front of the sketch to recover information lost in collisions. At each reset, the filter saves the guard value and the evicted count in a spare field. These bucket totals give the decoder a second way to group the same traffic, without adding another counter array.
 
