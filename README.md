@@ -1,47 +1,58 @@
-# Filtering as Measurement: Exact Frequency Recovery in Stream Sketches
+<h1 align="center">Filtering as Measurement<br>Exact Frequency Recovery in Stream Sketches</h1>
 
-[Download supplement (PDF, 14 pages)](https://raw.githubusercontent.com/modadundun/filtering-as-measurement/main/Supplement.pdf) · [Browse source](./src) · [Experiment runner](./reproduce.py)
+<p align="center">
+  Tao Zhu<sup>*</sup> &nbsp; Jiaxin Liu<sup>*</sup> &nbsp; Yuheng Cheng &nbsp; Qi Fu<sup>†</sup>
+</p>
 
-A stream sketch can identify the largest flows and still miscount individual keys. Filtering as Measurement uses the filter in front of the sketch to recover information lost in collisions. At each reset, the filter saves the guard value and the evicted count in a spare field. These bucket totals give the decoder a second way to group the same traffic, without adding another counter array.
+<p align="center">
+  <sup>*</sup> Equal contribution &nbsp; · &nbsp; <sup>†</sup> Corresponding author
+</p>
 
-In the paper, the method recovered every key count in all 60 combinations of ten streams and six memory budgets. The recovered counts support queries over groups of keys chosen after collection.
+<p align="center">
+  <a href="https://raw.githubusercontent.com/modadundun/filtering-as-measurement/main/Supplement.pdf"><b>Supplementary Material</b></a> &nbsp; · &nbsp;
+  <a href="./src"><b>Code</b></a> &nbsp; · &nbsp;
+  <a href="#quick-start"><b>Quick Start</b></a>
+</p>
 
-## Run one experiment
+Two keys collide in every Count–Min row. Each row reports a total of five. **How much belongs to each key?**
 
-Use Python 3.10. From the repository root, install the dependencies and inspect the available options.
+The filter has already grouped the same traffic by source bucket. We preserve each bucket’s forwarded count across resets using a spare field. In the example below, the two bucket totals recover the split exactly: two for *a* and three for *b*.
 
-```sh
+![A filter reset preserves the forwarded counts. Three sketch rows give a combined count of five, while the two filter buckets resolve the individual counts.](./assets/method.png)
+
+Across ten streams and six memory budgets per stream, we recovered every key count in **60 of 60 settings**, compared with **8 of 60** for Elastic Sketch, the strongest baseline for exact recovery.
+
+## Quick Start
+
+With Python 3.10, save [retail.dat](https://fimi.uantwerpen.be/data/retail.dat) in `data/` and run:
+
+```bash
 python -m pip install -r requirements.txt
-python reproduce.py --help
-```
-
-Download the [Retail transactions from FIMI](https://fimi.uantwerpen.be/data/retail.dat) and save the file as `data/retail.dat`. Keep the original transaction order. Run the 16 KiB configuration with the first hash configuration.
-
-```sh
 python reproduce.py accuracy --data data --dataset retail --budget 16 --repeat 0
 ```
 
-The command prints one JSON record and writes it to `outputs/accuracy.jsonl`. An `AAE` of zero means every key count is exact. Each run replaces the output file for that study. Use `--out` to keep runs in separate directories.
+The example returns zero average absolute error (`AAE`) in `outputs/accuracy.jsonl`.
 
-## Experiments
+<details>
+<summary><b>Experiments and datasets</b></summary>
 
-| Study | What it measures | Hash configurations |
-| --- | --- | --- |
-| `accuracy` | Frequency errors, entropy error and ranking accuracy across memory budgets | 5 |
-| `cadence` | Recovery with discovery every 2,500 events instead of 1,250 | 3 |
-| `controls` | Three rows with and without bucket totals, plus a four-row control at 16 KiB | 3 |
-| `resources` | Update time, decoding time and payload size at each stream’s smallest budget | 3 |
+| Study | Evaluation | Hash configurations |
+| --- | --- | ---: |
+| `accuracy` | Frequency, entropy and ranking accuracy | 5 |
+| `cadence` | Discovery every 2,500 events | 3 |
+| `controls` | Three rows with and without bucket totals and a four-row control at 16 KiB | 3 |
+| `resources` | Update time, decoding time and communication cost | 3 |
 
-Omit `--repeat` to run every hash configuration. The controls use Retail, Pareto, Exponential and Lognormal. The runner covers the proposed method and its controls. External baselines are reported in the paper.
+Omit `--repeat` to run all hash configurations. Use `--out` to select a separate output directory for each run. The runner covers our method and the controls. The paper compares against stored baseline results, using zero mean absolute error across three runs as the baseline criterion for exact recovery.
 
-## Input data
+[reproduce.py](./reproduce.py) lists the filenames, stream lengths and budgets. Preserve event order for all inputs.
 
-Datasets are distributed separately. [DATASETS in reproduce.py](./reproduce.py) lists filenames, record counts, distinct key counts and memory budgets. The loader checks both counts. Matching the benchmark also requires preserving event order.
+- Retail, Kosarak and Webdocs use [FIMI](https://fimi.uantwerpen.be/data/) transactions.
+- MAWI and CAIDA use 13-byte flow keys. See the [FLORE datasets](https://github.com/Y-debug-sys/FLORE#-datasets) for real streams.
+- Synthetic streams require the matching one-dimensional integer arrays from the benchmark authors.
 
-- **Retail, Kosarak and Webdocs** use [FIMI](https://fimi.uantwerpen.be/data/) transaction files read in order.
-- **MAWI and CAIDA** use preprocessed 13-byte flow keys. CAIDA access may require authorization.
-- **Synthetic streams** use one-dimensional NumPy arrays of integer keys. Obtain the matching arrays and flow exports from the FLORE benchmark authors.
+</details>
 
-## Code guide
+## Acknowledgments
 
-Start with [experiments.py](./src/experiments.py) for the path from stream records to estimated counts. [guard_observations.py](./src/guard_observations.py) records bucket totals during updates. [recovery.py](./src/recovery.py) combines those totals with sketch counters, [peels resolved keys](./src/certified_peeling.py) and [bounds the remaining counts](./src/interval_control.py).
+We thank Xinyu Yuan, Yan Qiao, Zonghui Wang and Wenzhi Chen for open-sourcing [FLORE](https://github.com/Y-debug-sys/FLORE) and sharing their benchmark data and baseline implementations. We use their stream workloads and memory budgets to evaluate exact frequency recovery.
